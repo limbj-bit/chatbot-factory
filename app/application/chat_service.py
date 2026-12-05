@@ -1874,6 +1874,7 @@ class ChatService:
         message_text: str,
         mall_id: str = "demo_mall",
         cards_out: Optional[List[ProductRecommendationCard]] = None,
+        session_out: Optional[List[str]] = None,
     ) -> AsyncIterator[str]:
         """Stream SSE tokens while saving messages and enforcing store daily quota.
 
@@ -1885,6 +1886,8 @@ class ChatService:
         chat_session = await self.get_or_create_session(
             session_db, session_id, customer_id, mall_id=mall_id
         )
+        if session_out is not None:
+            session_out.append(chat_session.id)
 
         detected_lang = detect_language(message_text)
         user_msg = MessageModel(

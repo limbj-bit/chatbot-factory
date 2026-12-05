@@ -28,13 +28,16 @@
   </div>
   <div class="step">
     <h2>3. 위젯 임베드 코드</h2>
-    <pre id="embedCode">&lt;script src="https://YOUR_DOMAIN/static/chatbot-widget.js"&gt;&lt;/script&gt;
-&lt;script&gt;
-window.FreshClaimWidgetConfig = { apiBase: "https://YOUR_DOMAIN", mallId: "YOUR_MALL_ID" };
-&lt;/script&gt;</pre>
+    <pre id="embedCode">&lt;script src="https://YOUR_DOMAIN/api/widget/script?mall_id=YOUR_MALL_ID"&gt;&lt;/script&gt;</pre>
   </div>
   <script>
     const apiBase = location.origin;
+    function updateEmbedCode() {
+      const mallId = (document.getElementById('mallId').value || '').trim() || 'YOUR_MALL_ID';
+      document.getElementById('embedCode').textContent = `<script src="${apiBase}/api/widget/script?mall_id=${encodeURIComponent(mallId)}"><\/script>`;
+    }
+    document.getElementById('mallId').addEventListener('input', updateEmbedCode);
+    updateEmbedCode();
     async function createStore() {
       const mall_id = document.getElementById('mallId').value;
       const store_name = document.getElementById('storeName').value;

@@ -308,6 +308,11 @@
         }),
       });
 
+      if (!response.ok || !response.body) {
+        botMsg.innerText = "상담 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+        return;
+      }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = "";
@@ -323,6 +328,10 @@
             if (raw === "[DONE]") continue;
             try {
               const data = JSON.parse(raw);
+              if (data.session_id) {
+                sessionId = data.session_id;
+                try { localStorage.setItem("claim_chat_session_id", sessionId); } catch (e) {}
+              }
               if (data.replace) {
                 fullText = data.replace;
                 botMsg.innerHTML = escapeHtml(fullText).replace(/\n/g, "<br>");
@@ -358,12 +367,14 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: jsonToString({
+          mall_id: config.mallId || "demo_mall",
           order_id: "ORD-NORMAL",
           customer_id: "guest",
           claim_type: "fresh_defect",
           description: "사진 기반 품질 클레임 접수",
         }),
       });
+      if (!claimResp.ok) throw new Error("claim_create_failed");
       const claimData = await claimResp.json();
       activeClaimId = claimData.claim_id;
 

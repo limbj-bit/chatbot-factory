@@ -52,6 +52,8 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, sess
 
     async def sse_event_generator():
         cards: List[ProductRecommendationCard] = []
+        session_holder: List[str] = []
+        session_emitted = False
         try:
             async for item in chat_service.stream_chat_response(
                 session_db=session,
@@ -60,7 +62,11 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, sess
                 message_text=request.message,
                 mall_id=request.mall_id,
                 cards_out=cards,
+                session_out=session_holder,
             ):
+                if not session_emitted and session_holder:
+                    session_emitted = True
+                    yield f"data: {json.dumps({'session_id': session_holder[0]}, ensure_ascii=False)}\n\n"
                 # Guardrail may send a full-message replace after streaming tokens.
                 if isinstance(item, dict) and "__stream_replace__" in item:
                     payload = json.dumps(

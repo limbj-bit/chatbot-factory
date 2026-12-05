@@ -1725,6 +1725,10 @@ async def get_dynamic_widget_script(
             if (raw === "[DONE]") continue;
             try {{
               const data = JSON.parse(raw);
+              if (data.session_id) {{
+                sessionId = data.session_id;
+                try {{ localStorage.setItem("claim_chat_session_" + config.mallId, sessionId); }} catch (e) {{}}
+              }}
               if (data.error) {{
                 botMsg.innerText = "잠시 답변이 지연되고 있어요. 다시 한번 보내 주세요.";
                 gotToken = true;
@@ -1794,6 +1798,7 @@ async def get_dynamic_widget_script(
           description: "A/S 및 품질 진단 요청",
         }}),
       }});
+      if (!claimResp.ok) throw new Error("claim_create_failed");
       const claimData = await claimResp.json();
 
       const formData = new FormData();
@@ -1802,12 +1807,15 @@ async def get_dynamic_widget_script(
         method: "POST",
         body: formData,
       }});
+      if (!uploadResp.ok) throw new Error("claim_upload_failed");
       const result = await uploadResp.json();
       analyzingMsg.parentElement.remove();
 
-      appendMessage("<b>[진단 결과: " + result.decision + "]</b><br>" + result.customer_message, "bot");
+      appendMessage("**[진단 결과: " + (result.decision || "접수완료") + "]**\n" + (result.customer_message || ""), "bot");
     }} catch (err) {{
       analyzingMsg.innerText = "진단 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+    }} finally {{
+      fileInput.value = "";
     }}
   }});
 }})();
