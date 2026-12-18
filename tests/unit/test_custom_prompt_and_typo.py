@@ -1,6 +1,11 @@
 import pytest
 from app.infrastructure.rag.engine import correct_typos, expand_query_tokens, TYPO_CORRECTIONS
-from app.application.chat_service import _normalize_product_query, _card_query_tokens, ChatService
+from app.application.chat_service import (
+    _normalize_product_query,
+    _card_query_tokens,
+    filter_results_for_cards,
+    ChatService,
+)
 from app.infrastructure.rag.engine import RAGDocument, RAGSearchResult
 from app.infrastructure.database.models import StoreModel
 
@@ -75,5 +80,38 @@ def test_vague_beauty_recommend_triggers_intake_gate():
         )
         is None
     )
+
+
+def test_comparison_and_multi_typo_query_returns_both_matching_cards():
+    hits = [
+        RAGSearchResult(
+            document=RAGDocument(
+                document_id="p1",
+                source="product",
+                product_id="p1",
+                title="딥 콜라겐 탄력 리프팅 크림 50ml",
+                content="저분자 콜라겐 크림",
+                metadata={"price": 38000},
+            ),
+            score=1.0,
+        ),
+        RAGSearchResult(
+            document=RAGDocument(
+                document_id="p2",
+                source="product",
+                product_id="p2",
+                title="연어 PDRN 리페어 앰플 30ml",
+                content="고순도 연어 PDRN 앰플",
+                metadata={"price": 45000},
+            ),
+            score=0.9,
+        ),
+    ]
+    cards_comp = filter_results_for_cards("PDRN과 콜라겐 차이점이 뭐야?", hits)
+    assert {c.document.document_id for c in cards_comp} == {"p1", "p2"}
+
+    cards_typo = filter_results_for_cards("골라겐 크림이나 피디알엔 앰플 보여줘", hits)
+    assert {c.document.document_id for c in cards_typo} == {"p1", "p2"}
+
 
 

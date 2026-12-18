@@ -591,23 +591,32 @@ def filter_results_for_cards(
         precise_ordered = [t for t in ordered if t in precise]
 
         def _normalized(r: RAGSearchResult) -> tuple:
-            title = re.sub(r"\s+", "", r.document.title or "")
-            snippet = re.sub(r"\s+", "", (r.document.content or "")[:200])
+            title = re.sub(r"\s+", "", r.document.title or "").lower()
+            snippet = re.sub(r"\s+", "", (r.document.content or "")[:200]).lower()
             return title, snippet
 
         # 1) Exact product title ("루이셀 퓨리파잉 세럼").
         for token in ordered:
-            matched = [r for r in hits if _normalized(r)[0] == token]
+            tl = token.lower()
+            matched = [r for r in hits if _normalized(r)[0] == tl]
             if matched:
                 return matched[:max_cards]
-        # 2) Named tokens: title first, then body. Never widen to every serum
-        #    because '세럼' also appears in a long crawled page.
+        # 2) Named tokens: title first, then body. Collect across all named
+        #    tokens so comparison queries ("PDRN과 콜라겐") return both products.
+        title_matched: List[RAGSearchResult] = []
+        seen_ids: set = set()
         for token in precise_ordered:
-            matched = [r for r in hits if token in _normalized(r)[0] or _normalized(r)[0] in token]
-            if matched:
-                return matched[:max_cards]
+            tl = token.lower()
+            for r in hits:
+                nt = _normalized(r)[0]
+                if (tl in nt or nt in tl) and r.document.document_id not in seen_ids:
+                    title_matched.append(r)
+                    seen_ids.add(r.document.document_id)
+        if title_matched:
+            return title_matched[:max_cards]
         for token in precise_ordered:
-            matched = [r for r in hits if token in _normalized(r)[1]]
+            tl = token.lower()
+            matched = [r for r in hits if tl in _normalized(r)[1]]
             if matched:
                 return matched[:max_cards]
         if precise_ordered:
