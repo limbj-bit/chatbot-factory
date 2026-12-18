@@ -1,6 +1,7 @@
 import pytest
 from app.infrastructure.rag.engine import correct_typos, expand_query_tokens, TYPO_CORRECTIONS
-from app.application.chat_service import _normalize_product_query, ChatService
+from app.application.chat_service import _normalize_product_query, _card_query_tokens, ChatService
+from app.infrastructure.rag.engine import RAGDocument, RAGSearchResult
 from app.infrastructure.database.models import StoreModel
 
 
@@ -37,3 +38,26 @@ def test_store_custom_prompt_injected_into_system_prompt():
     assert "점주 특별 전달사항" in prompt
     assert "30년 전통 피부과 입점 전문 화장품" in prompt
     assert "오후 2시 이전 주문 당일 출고" in prompt
+
+
+def test_card_query_tokens_corrects_typos_and_particles():
+    tokens = _card_query_tokens("골라겐 크림이나 피디알엔 앰플 보여줘")
+    assert "콜라겐" in tokens
+    assert "크림" in tokens
+    assert "pdrn" in tokens
+    assert "앰플" in tokens
+
+
+def test_store_entered_product_card_keeps_explicit_price():
+    doc = RAGDocument(
+        document_id="DOC-PROD-PRICE",
+        source="product",
+        product_id="DOC-PROD-PRICE",
+        title="연어 PDRN 리페어 앰플 30ml",
+        content="고순도 연어 DNA 유래 PDRN 앰플",
+        metadata={"price": 45000, "purchase_url": "https://example.com/p", "tags": None},
+    )
+    cards = ChatService._build_product_cards([RAGSearchResult(document=doc, score=1.0)])
+    assert len(cards) == 1
+    assert cards[0].price == 45000
+

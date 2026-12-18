@@ -351,7 +351,9 @@ _KO_QUERY_SUFFIXES = (
     "처럼",
     "보다",
     "이랑",
+    "이나",
     "랑",
+    "나",
     "은",
     "는",
     "이",
@@ -543,7 +545,7 @@ def _card_query_tokens(message_text: str) -> List[str]:
     if 2 <= len(primary) <= 12:
         out.append(primary)
     for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", message_text or ""):
-        wl = _strip_ko_suffix(re.sub(r"\s+", "", w))
+        wl = correct_typos(_strip_ko_suffix(re.sub(r"\s+", "", w)))
         if len(wl) < 2 or wl in _CARD_QUERY_STOP or wl in _GENERIC_QUERY_WORDS:
             continue
         if wl not in out:
@@ -803,7 +805,8 @@ class ChatService:
                 except (TypeError, ValueError):
                     orig_i = None
                 # Legacy crawls (no psrc=) may hold rail/meta false prices — hide.
-                if not card_price_is_trusted(
+                # Store-entered products (source="product") carry explicit owner prices.
+                if doc.source == "crawled_url" and not card_price_is_trusted(
                     tags_raw if isinstance(tags_raw, str) else None
                 ):
                     price_i = None
