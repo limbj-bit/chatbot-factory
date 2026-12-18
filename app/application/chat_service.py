@@ -1998,6 +1998,17 @@ class ChatService:
         attach_cards = should_attach_product_cards(
             message_text, convo_text, industry, results
         )
+        # On vague first-turn recommendation requests (no skin type, concern, or
+        # named product/category yet), withhold premature cards so the customer
+        # answers the intake question first (and sees intake quick chips).
+        if (
+            attach_cards
+            and not _named_query
+            and not _category_requested
+            and ChatService._deterministic_intake_reply(industry, message_text, convo_text)
+            is not None
+        ):
+            attach_cards = False
         is_counselor_query = any(k in dialogue_query for k in rec_kw) or attach_cards
 
         plan = catalog_match_plan(dialogue_query, results, recommend_k=3)

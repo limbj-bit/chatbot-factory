@@ -61,3 +61,19 @@ def test_store_entered_product_card_keeps_explicit_price():
     assert len(cards) == 1
     assert cards[0].price == 45000
 
+
+def test_vague_beauty_recommend_triggers_intake_gate():
+    assert (
+        ChatService._deterministic_intake_reply(
+            "beauty", "피부에 맞는 제품 추천해줘", "피부에 맞는 제품 추천해줘"
+        )
+        is not None
+    )
+    assert (
+        ChatService._deterministic_intake_reply(
+            "beauty", "건성 피부이고 탄력이 고민이에요", "건성 피부이고 탄력이 고민이에요"
+        )
+        is None
+    )
+
+
