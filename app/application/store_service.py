@@ -762,6 +762,23 @@ class StoreService:
             brand_logo_url=request.brand_logo_url or None,
             custom_prompt=request.custom_prompt or "",
         )
+        # A recreated mall_id outranks its recall tombstone: drop it so the
+        # freshly issued widget renders normally. Separate session so a failure
+        # here can never poison the store INSERT transaction.
+        from sqlalchemy import delete as _sql_delete
+
+        from app.infrastructure.database.models import DeletedStoreModel as _DeletedStore
+        from app.infrastructure.database.session import async_session_factory as _asf
+
+        try:
+            async with _asf() as _ts:
+                await _ts.execute(
+                    _sql_delete(_DeletedStore).where(_DeletedStore.mall_id == mall_id)
+                )
+                await _ts.commit()
+        except Exception:  # pragma: no cover
+            logger.warning("[Store] tombstone clear failed mall_id=%s", mall_id)
+
         session.add(store)
         await session.commit()
         await session.refresh(store)
@@ -2264,7 +2281,12 @@ class StoreService:
         ]
 
     async def delete_store(self, session: AsyncSession, mall_id: str) -> bool:
-        """Delete a store and all related knowledge/messages."""
+        """Delete a store and all related knowledge/messages.
+
+        Also leaves a tombstone so the widget script keeps rendering nothing
+        for this mall_id (recall-by-delete), instead of falling back to the
+        default demo widget.
+        """
         from sqlalchemy import delete as sql_delete
         # Delete knowledge
         await session.execute(
@@ -2287,9 +2309,53 @@ class StoreService:
         if store:
             await session.delete(store)
             await session.commit()
+            # Own session: a failed tombstone statement must never abort the
+            # already-committed store deletion transaction.
+            await self._record_store_tombstone(mall_id)
             return True
         await session.commit()
         return False
+
+    @staticmethod
+    async def _record_store_tombstone(mall_id: str) -> None:
+        """Remember the deletion so /api/widget/script keeps hiding this store."""
+        from sqlalchemy import delete as sql_delete
+        from sqlalchemy import insert as sql_insert
+
+        from app.infrastructure.database.models import DeletedStoreModel
+        from app.infrastructure.database.session import async_session_factory
+
+        try:
+            async with async_session_factory() as ts:
+                await ts.execute(
+                    sql_delete(DeletedStoreModel).where(DeletedStoreModel.mall_id == mall_id)
+                )
+                await ts.execute(sql_insert(DeletedStoreModel).values(mall_id=mall_id))
+                await ts.commit()
+        except Exception as exc:  # pragma: no cover - recall must not fail here
+            logger.warning(
+                "[Store] tombstone write failed mall_id=%s (%s: %s)",
+                mall_id,
+                type(exc).__name__,
+                exc,
+            )
+
+    @staticmethod
+    async def is_store_deleted(session: AsyncSession, mall_id: str) -> bool:
+        """True when this mall_id was deleted (recalled) and not recreated."""
+        from app.infrastructure.database.models import DeletedStoreModel
+
+        try:
+            res = await session.execute(
+                select(DeletedStoreModel).where(DeletedStoreModel.mall_id == mall_id)
+            )
+            return res.scalar_one_or_none() is not None
+        except Exception:  # table may not exist yet on a stale database
+            try:
+                await session.rollback()
+            except Exception:
+                pass
+            return False
 
     @staticmethod
     def _safe_brand_logo_url(store: StoreModel) -> Optional[str]:

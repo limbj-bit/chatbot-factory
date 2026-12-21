@@ -290,12 +290,20 @@ async def get_dynamic_widget_script(
     # ship a comment-only script so no launcher, chat window or teaser is ever
     # created, even if the host re-embeds the tag later. Trial expiry is a
     # different case and keeps the existing "기간 만료 안내" banner.
-    if store and (not store.is_active or store.plan_type == "suspended"):
+    def _disabled_script(reason: str) -> Response:
         return Response(
-            content="/* ChatbotFactory: store suspended — widget disabled. */",
+            content=f"/* ChatbotFactory: {reason} — widget disabled. */",
             media_type="application/javascript",
             headers={"Cache-Control": "no-store"},
         )
+
+    if store and (not store.is_active or store.plan_type == "suspended"):
+        return _disabled_script("store suspended")
+
+    # Deleted (recalled) stores have no row left, so without this tombstone
+    # check they would fall back to the default demo widget below.
+    if store is None and await store_service.is_store_deleted(session, mall_id):
+        return _disabled_script("store deleted")
 
     title = preview_store_name or (store.store_name if store else "코스라프리")
     industry = preview_industry or (store.industry if store else "general")

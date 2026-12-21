@@ -363,3 +363,20 @@ class CommerceConnectionModel(Base):
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
     )
+
+
+class DeletedStoreModel(Base):
+    """Tombstone for recalled (deleted) stores.
+
+    A deleted store must keep rendering nothing on the host page: without a
+    record of the deletion, /api/widget/script would fall back to the default
+    demo widget and the recall would be silently undone. A recreated store
+    with the same mall_id wins over its tombstone (lookups hit `stores` first).
+    """
+
+    __tablename__ = "deleted_stores"
+
+    mall_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )

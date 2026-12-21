@@ -162,71 +162,6 @@
       };
     }
 
-    async function loadAllStores() {
-      const msgEl = document.getElementById("authMessage");
-      const listEl = document.getElementById("adminStoreList");
-      msgEl.innerText = "";
-
-      const res = await fetch("/api/admin/stores", {
-        headers: getAdminHeaders()
-      });
-
-      if (res.status === 401 || res.status === 403) {
-        msgEl.innerText = "⛔ 관리자 비밀키(X-Admin-Key)가 일치하지 않습니다! 접근이 차단되었습니다.";
-        listEl.innerHTML = "";
-        return;
-      }
-
-      const stores = await res.json();
-      if (!stores.length) {
-        listEl.innerHTML = "<p style='color:#94A3B8;'>아직 생성된 스토어가 없습니다.</p>";
-        return;
-      }
-
-      listEl.innerHTML = stores.map(s => {
-        let pillClass = "status-ok";
-        if (s.is_expired) pillClass = "status-exp";
-        else if (s.expiry_warning) pillClass = "status-warn";
-
-        const fullScript = `<script src="${window.location.origin}/api/widget/script?mall_id=${s.mall_id}" async><\/script>`;
-        return `
-          <div class="store-card">
-            <div style="flex:1;min-width:280px;">
-              <strong style="font-size:15px;color:#1E293B;">[${s.brand_badge}] ${s.store_name}</strong>
-              <span style="color:#64748B;font-size:13px;">(몰ID: ${s.mall_id} / 봇이름: ${s.bot_name})</span>
-              <span class="status-pill ${pillClass}">${s.status_message}</span>
-              <div style="font-size:12px;color:#475569;margin-top:6px;">
-                🪟 템플릿: <b>${s.chat_template}</b> | 🎨 아이콘: <b>${s.bot_icon_style}</b> (${s.launcher_shape}) |
-                📊 일일 AI 쿼터: <b>${s.daily_quota_used} / ${s.daily_quota_limit}건</b> |
-                🔌 API 연동: <b>${s.commerce_api_Connected ? (s.commerce_platform + " (" + (s.commerce_store_uid || "연동됨") + ")") : "기본모드(미연동)"}</b> |
-                📱 직통링크: <a href="/chat/${s.mall_id}" target="_blank" style="color:#B45309;font-weight:700;">/chat/${s.mall_id}</a>
-              </div>
-              <code>${fullScript.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn" onclick="updateSub('${s.mall_id}', { reset_days: 30, plan_type: 'active', is_active: true })">🔄 오늘부터 30일로 전환(무제한 해제)</button>
-              <button class="btn btn-green" onclick="updateSub('${s.mall_id}', { extend_days: 30, plan_type: 'active', is_active: true })">➕ +30일 연장</button>
-              <button class="btn btn-purple" onclick="updateSub('${s.mall_id}', { plan_type: 'unlimited', is_active: true })">👑 무제한 VIP 전환</button>
-              <button class="btn btn-red" onclick="updateSub('${s.mall_id}', { plan_type: 'suspended', is_active: false })">⛔ 일시 정지</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function updateSub(mallId, payload) {
-      const res = await fetch(`/api/admin/stores/${mallId}/subscription`, {
-        method: "PATCH",
-        headers: getAdminHeaders(),
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        alert("권한 오류: 관리자 비밀키를 확인하세요.");
-        return;
-      }
-      await loadAllStores();
-    }
-
     let allStoresCache = [];
 
     async function loadAllStores() {
@@ -257,18 +192,22 @@
       }
 
       listEl.innerHTML = stores.map(s => {
+        const suspended = s.plan_type === "suspended";
         let pillClass = "status-ok";
-        if (s.is_expired) pillClass = "status-exp";
+        if (suspended) pillClass = "status-exp";
+        else if (s.is_expired) pillClass = "status-exp";
         else if (s.expiry_warning) pillClass = "status-warn";
+        const pillText = suspended ? "⛔ 정지 중 · 위젯 숨김" : s.status_message;
+        const cardStyle = suspended ? ' style="opacity:0.72;background:#FFF7F7;border-color:#FECACA;"' : "";
 
         const fullScript = `<script src="${window.location.origin}/api/widget/script?mall_id=${s.mall_id}" async><\/script>`;
         return `
-          <div class="store-card">
+          <div class="store-card"${cardStyle}>
             <div style="flex:1;min-width:280px;">
               <strong style="font-size:15px;color:#1E293B;">[${s.brand_badge}] ${s.store_name}</strong>
               <span style="color:#64748B;font-size:13px;">(몰ID: ${s.mall_id} / 봇이름: ${s.bot_name})</span>
               <button class="btn" style="padding:4px 10px;font-size:11px;margin-left:6px;" onclick="copyMallId('${s.mall_id}')">ID 복사</button>
-              <span class="status-pill ${pillClass}">${s.status_message}</span>
+              <span class="status-pill ${pillClass}">${pillText}</span>
               <div style="font-size:12px;color:#475569;margin-top:6px;">
                 템플릿: <b>${s.chat_template}</b> | 아이콘: <b>${s.bot_icon_style}</b> (${s.launcher_shape}) |
                 일일 AI 쿼터: <b>${s.daily_quota_used} / ${s.daily_quota_limit}건</b> |
@@ -277,16 +216,28 @@
               </div>
               <code>${fullScript.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn" onclick="updateSub('${s.mall_id}', { reset_days: 30, plan_type: 'active', is_active: true })">오늘부로 30일로 변환</button>
-              <button class="btn btn-green" onclick="updateSub('${s.mall_id}', { extend_days: 30, plan_type: 'active', is_active: true })">+30일 연장</button>
-              <button class="btn btn-purple" onclick="updateSub('${s.mall_id}', { plan_type: 'unlimited', is_active: true })">무제한 VIP 변환</button>
-              <button class="btn btn-red" onclick="updateSub('${s.mall_id}', { plan_type: 'suspended', is_active: false })">일시 정지</button>
-               <button class="btn" style="background:#991B1B;color:#FFFFFF;" onclick="deleteStore('${s.mall_id}')">삭제</button>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                <button class="btn" onclick="updateSub('${s.mall_id}', { reset_days: 30, plan_type: 'active', is_active: true })">오늘부로 30일로 변환</button>
+                <button class="btn btn-green" onclick="updateSub('${s.mall_id}', { extend_days: 30, plan_type: 'active', is_active: true })">+30일 연장</button>
+                <button class="btn btn-purple" onclick="updateSub('${s.mall_id}', { plan_type: 'unlimited', is_active: true })">무제한 VIP 변환</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;padding-top:8px;border-top:1px dashed #E2E8F0;">
+                <span style="font-size:11.5px;font-weight:800;color:#64748B;">분양 회수:</span>
+                ${suspended
+                  ? `<button class="btn btn-green" onclick="updateSub('${s.mall_id}', { plan_type: 'active', is_active: true })">▶️ 정지 해제</button>`
+                  : `<button class="btn btn-red" onclick="suspendStore('${s.mall_id}')">⛔ 정지</button>`}
+                <button class="btn" style="background:#991B1B;color:#FFFFFF;" onclick="deleteStore('${s.mall_id}')">🗑️ 삭제</button>
+              </div>
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    async function suspendStore(mallId) {
+      if (!confirm("정지하시겠습니까? mall_id: " + mallId + "\n해당몰의 위젯이 즉시 사라지고 상담이 차단됩니다. (해제 가능)")) return;
+      await updateSub(mallId, { plan_type: "suspended", is_active: false });
     }
 
     function filterStores() {
@@ -317,7 +268,19 @@
     }
 
     async function deleteStore(mallId) {
-       if (!confirm("정말 삭제하시겠습니까? mall_id: " + mallId + "\n모든 학습 데이터와 설정이 삭제됩니다.")) return;
+       // Recall by deletion is irreversible: require the mall_id to be typed.
+       const typed = prompt(
+         "⚠️ 영구 삭제 (되돌릴 수 없음)\n\n" +
+         "mall_id를 정확히 입력해야 삭제됩니다.\n" +
+         "지식 베이스 · 주문 · 클레임 · 연동 설정이 전부 삭제되고,\n" +
+         "위젯은 해당몰에 더 이상 표시되지 않습니다.\n\n" +
+         "삭제할 mall_id: "
+       );
+       if (typed === null) return;
+       if (typed.trim() !== mallId) {
+         alert("mall_id가 일치하지 않아 삭제를 취소했습니다.");
+         return;
+       }
        const res = await fetch(`/api/admin/stores/${mallId}`, {
          method: "DELETE",
          headers: getAdminHeaders()
@@ -326,7 +289,7 @@
          alert("삭제 실패: " + (await res.text()));
          return;
        }
-       alert("삭제 완료: " + mallId);
+       alert("삭제 완료: " + mallId + "\n위젯이 즉시 숨김 처리되었습니다.");
        await loadAllStores();
      }
 
@@ -337,7 +300,7 @@
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
-        alert("권한 오류: 관리자 비밀번호를 확인하세요.");
+        alert("실패(" + res.status + "): 관리자 비밀번호를 확인하세요.\n" + (await res.text()));
         return;
       }
       await loadAllStores();
