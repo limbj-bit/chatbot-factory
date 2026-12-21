@@ -286,6 +286,17 @@ async def get_dynamic_widget_script(
         blocked_js = f'console.warn("[ChatbotFactory] Unauthorized domain for mall_id={mall_id}. Allowed domains: {store.allowed_domains if store else ""}");'
         return Response(content=blocked_js, media_type="application/javascript")
 
+    # Recalled/suspended stores must render nothing at all on the host page:
+    # ship a comment-only script so no launcher, chat window or teaser is ever
+    # created, even if the host re-embeds the tag later. Trial expiry is a
+    # different case and keeps the existing "기간 만료 안내" banner.
+    if store and (not store.is_active or store.plan_type == "suspended"):
+        return Response(
+            content="/* ChatbotFactory: store suspended — widget disabled. */",
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-store"},
+        )
+
     title = preview_store_name or (store.store_name if store else "코스라프리")
     industry = preview_industry or (store.industry if store else "general")
     ind_defaults = INDUSTRY_DEFAULTS.get(industry, INDUSTRY_DEFAULTS["general"])
