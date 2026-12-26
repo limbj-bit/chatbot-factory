@@ -1619,6 +1619,31 @@ class ChatService:
         return out.strip()
 
     @staticmethod
+    def _guardrail_strip_cjk_leakage(reply: str) -> str:
+        """Replace/strip stray Chinese/CJK characters that Qwen models occasionally leak into Korean."""
+        if not reply or not re.search(r"[\u4e00-\u9fff]", reply):
+            return reply
+        cjk_map = {
+            "细纹": "잔주름",
+            "皱纹": "주름",
+            "保湿": "보습",
+            "弹性": "탄력",
+            "肌肤": "피부",
+            "皮肤": "피부",
+            "修复": "회복",
+            "再生": "재생",
+            "敏感": "민감",
+            "干燥": "건조",
+        }
+        out = reply
+        for cjk, ko in cjk_map.items():
+            if cjk in out:
+                out = out.replace(cjk, f" {ko} ")
+        out = re.sub(r"[\u4e00-\u9fff]+", "", out)
+        out = re.sub(r"[ \t]{2,}", " ", out)
+        return out.strip()
+
+    @staticmethod
     def _guardrail_fix_claim_window(reply: str, store_obj: Optional[StoreModel]) -> str:
         """Post-hoc hallucination guard for the claim/refund window.
 
@@ -1860,6 +1885,7 @@ class ChatService:
             response_text = self._guardrail_shipping_not_product_price(
                 response_text, store_obj
             )
+            response_text = self._guardrail_strip_cjk_leakage(response_text)
 
         latency_ms = int((time.time() - start_time) * 1000)
 
@@ -2076,6 +2102,7 @@ class ChatService:
             intent = "ai_counselor_recommendation" if is_counselor_query else "rag_product_inquiry"
         full_content = self._guardrail_fix_claim_window(raw_content, store_obj)
         full_content = self._guardrail_shipping_not_product_price(full_content, store_obj)
+        full_content = self._guardrail_strip_cjk_leakage(full_content)
         full_content = self._sanitize_no_ai_jargon(full_content)
         # Live correction for the widget: replace on-screen text if policy was re-anchored.
         if full_content != raw_content:

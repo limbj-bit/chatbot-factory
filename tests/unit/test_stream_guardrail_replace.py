@@ -68,3 +68,12 @@ async def test_stream_emits_replace_when_claim_window_wrong():
     assert "3일 이내" not in fixed.split("※")[0]
 
     await engine.dispose()
+
+
+def test_guardrail_strips_cjk_leakage_from_korean_reply():
+    cleaned = ChatService._guardrail_strip_cjk_leakage("피부의细纹과 주름을 개선합니다.")
+    assert "细纹" not in cleaned
+    assert "잔주름" in cleaned
+
+    cleaned_unknown = ChatService._guardrail_strip_cjk_leakage("테스트汉字문자열")
+    assert "汉字" not in cleaned_unknown
