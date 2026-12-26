@@ -793,6 +793,9 @@ async def get_dynamic_widget_script(
       .fresh-widget-window {{
         width: calc(100vw - 12px);
         height: calc(100vh - 20px);
+        height: calc(100dvh - 20px);
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
         bottom: 6px;
         left: 6px !important;
         right: 6px !important;
@@ -804,7 +807,8 @@ async def get_dynamic_widget_script(
       .fresh-cosbot-ring {{ width: {mobile_avatar_px}px; height: {mobile_avatar_px}px; }}
       .fresh-cosbot-label {{ font-size: 9.5px; padding: 1px 8px; margin-top: -9px; }}
       .fresh-msg {{ font-size: 12.5px; padding: 10px 12px; }}
-      .fresh-input {{ font-size: 14px; padding: 10px 14px; min-height: 55px; border-radius: 8px; }}
+      .fresh-input {{ font-size: 16px; padding: 10px 14px; min-height: 55px; border-radius: 8px; }}
+      .fresh-widget-footer {{ padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }}
       .fresh-btn-send {{ width: 42px; height: 42px; }}
       .fresh-btn-send svg {{ width: 18px; height: 18px; }}
       .fresh-cosraw-btn {{ font-size: 12.5px; padding: 9px 8px; }}
